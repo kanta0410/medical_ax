@@ -10,8 +10,11 @@
 
 ```bash
 cd nurse-shift
+export NURSE_SHIFT_ADMIN_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
 uv run --python 3.12 --with-requirements requirements.txt \
   python -m uvicorn nurse_shift.main:create_app --factory --port 8080
 ```
+
+リセットと管理者の募集開始には、この環境変数と同じトークンが必要です。画面には書き込みません。`.env.example` の置き文字は使えません。画面に入力する値は、自分の端末で `printf '%s\n' "$NURSE_SHIFT_ADMIN_TOKEN"` を見て確認します。
 
 http://127.0.0.1:8080/ を開き、勤務のマスを押すと欠員ができます。

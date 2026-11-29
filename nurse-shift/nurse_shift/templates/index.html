@@ -79,9 +79,13 @@
       {% endif %}
 
       {% if vacancy.can_admin %}
-      <form method="post" action="/api/vacancies/{{ vacancy.id }}/admin">
+      <form class="admin-auth" method="post" action="/api/vacancies/{{ vacancy.id }}/admin">
+        <label>管理者トークン
+          <input type="password" name="admin_token" autocomplete="off" spellcheck="false" required>
+        </label>
         <button class="danger" type="submit">管理者として、この欠員の募集シミュレーションを開く</button>
       </form>
+      <p class="muted">この操作はサーバーがトークンを確認します。トークンはページに書き込みません。</p>
       {% endif %}
 
       {% if vacancy.posting %}
@@ -218,7 +222,10 @@
 
   <footer class="foot">
     <p>{{ snap.disclaimer }} 休息のデモ設定は {{ snap.rest_hours }} 時間。{{ snap.roster.note }}（初期計算 {{ snap.roster.solve_ms }} ms）変更セル数 {{ snap.metrics.changed_cells }}、未充足 {{ snap.metrics.unfilled }}、希望違反 {{ snap.metrics.preference_violations }}。</p>
-    <form method="post" action="/api/reset">
+    <form class="admin-auth" method="post" action="/api/reset">
+      <label>管理者トークン
+        <input type="password" name="admin_token" autocomplete="off" spellcheck="false" required>
+      </label>
       <button class="link" type="submit">架空の勤務表を計算し直す</button>
     </form>
   </footer>

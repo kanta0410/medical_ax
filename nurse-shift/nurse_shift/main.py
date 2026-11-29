@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import os
 from pathlib import Path
 from urllib.parse import quote
@@ -15,6 +17,9 @@ from nurse_shift.domain import Problem
 from nurse_shift.service import Service, ServiceError
 
 BAD_INPUT = (KeyError, TypeError, ValueError)
+ADMIN_TOKEN_ENV = "NURSE_SHIFT_ADMIN_TOKEN"
+# .env.example に書いた置き文字。このままでは通さない。
+_PLACEHOLDER_ADMIN_TOKEN = "replace-with-a-long-random-token"
 
 ROOT = Path(__file__).resolve().parent
 TEMPLATES = Jinja2Templates(directory=str(ROOT / "templates"))
@@ -46,7 +51,10 @@ def create_app(db_path: str | None = None, problem: Problem | None = None) -> Fa
 
     @app.post("/api/reset")
     async def reset(request: Request):
-        _body, as_json = await _read(request)
+        body, as_json = await _read(request)
+        denied = _guard_admin(request, body, as_json)
+        if denied is not None:
+            return denied
         service.reset()
         return _done(as_json, service)
 
@@ -91,7 +99,10 @@ def create_app(db_path: str | None = None, problem: Problem | None = None) -> Fa
 
     @app.post("/api/vacancies/{vacancy_id}/admin")
     async def admin(vacancy_id: int, request: Request):
-        _body, as_json = await _read(request)
+        body, as_json = await _read(request)
+        denied = _guard_admin(request, body, as_json, vacancy_id)
+        if denied is not None:
+            return denied
         try:
             service.confirm_admin(vacancy_id)
         except ServiceError as exc:
@@ -134,6 +145,40 @@ async def _read(request: Request) -> tuple[dict, bool]:
     return {key: form.get(key) for key in form.keys()}, False
 
 
+def _configured_admin_token() -> str:
+    token = os.environ.get(ADMIN_TOKEN_ENV, "").strip()
+    if not token or token == _PLACEHOLDER_ADMIN_TOKEN:
+        return ""
+    return token
+
+
+def _presented_token(request: Request, body: dict) -> str:
+    header = request.headers.get("x-admin-token", "").strip()
+    if header:
+        return header
+    raw = body.get("admin_token", "")
+    if raw is None:
+        return ""
+    return str(raw).strip()
+
+
+def _token_matches(provided: str, expected: str) -> bool:
+    # 長さの違いで早く返さない。クエリ文字列は見ない。
+    return hmac.compare_digest(
+        hashlib.sha256(provided.encode("utf-8")).digest(),
+        hashlib.sha256(expected.encode("utf-8")).digest(),
+    )
+
+
+def _guard_admin(request: Request, body: dict, as_json: bool, vacancy_id: int | None = None):
+    expected = _configured_admin_token()
+    if not expected:
+        return _deny(as_json, "管理者トークンが未設定です", 503, vacancy_id)
+    if not _token_matches(_presented_token(request, body), expected):
+        return _deny(as_json, "管理者の確認に失敗しました", 401, vacancy_id)
+    return None
+
+
 def _flag(value) -> bool:
     return str(value).lower() in {"1", "true", "yes", "on"}
 
@@ -146,9 +191,13 @@ def _done(as_json: bool, service: Service, vacancy_id: int | None = None):
 
 
 def _fail(as_json: bool, exc: ServiceError, vacancy_id: int | None = None):
+    return _deny(as_json, exc.message, exc.status, vacancy_id)
+
+
+def _deny(as_json: bool, message: str, status: int, vacancy_id: int | None = None):
     if as_json:
-        return JSONResponse({"error": exc.message}, status_code=exc.status)
-    target = f"/?error={quote(exc.message)}"
+        return JSONResponse({"error": message}, status_code=status)
+    target = f"/?error={quote(message)}"
     if vacancy_id is not None:
         target += f"#vacancy-{vacancy_id}"
     return RedirectResponse(target, status_code=303)

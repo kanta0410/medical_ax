@@ -192,6 +192,36 @@ tfoot td { vertical-align: top; }
 .foot p { margin: 0; max-width: 70em; }
 .foot form { margin: 0; }
 
+form.admin-auth {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+form.admin-auth label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+form.admin-auth input[type="password"] {
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-height: 40px;
+  min-width: 12em;
+  padding: 0 10px;
+}
+.foot form.admin-auth input[type="password"] {
+  min-height: 32px;
+  background: var(--surface);
+}
+
 @media (max-width: 640px) {
   .top { flex-direction: column; align-items: flex-start; }
   .gap { padding: 18px 16px 12px; }
