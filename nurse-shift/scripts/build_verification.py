@@ -13,6 +13,11 @@ import time
 import urllib.request
 from pathlib import Path
 
+SCRIPTS = Path(__file__).resolve().parent
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+from admin_gate import ensure_admin_token, fill_admin_token
+
 APP = Path(__file__).resolve().parents[1]
 OUT = Path("/opt/cursor/artifacts/verification")
 DB = Path("/tmp/nurse-shift-verify.sqlite")
@@ -142,6 +147,7 @@ def read_state() -> dict:
 def start_server() -> subprocess.Popen:
     if DB.exists():
         DB.unlink()
+    ensure_admin_token()
     env = os.environ.copy()
     env["NURSE_SHIFT_DB"] = str(DB)
     return subprocess.Popen(
@@ -269,6 +275,7 @@ def capture_screens() -> None:
                 log,
             )
 
+            fill_admin_token(page, "form[action='/api/reset']")
             page.get_by_role("button", name="架空の勤務表を計算し直す").click()
             page.wait_for_selector("text=この勤務を欠勤にする")
             page.get_by_role("button", name="この勤務を欠勤にする").first.click()
@@ -276,6 +283,7 @@ def capture_screens() -> None:
             while page.get_by_role("button", name="打診する（送信しません）").count():
                 page.get_by_role("button", name="打診する（送信しません）").first.click()
                 page.get_by_role("button", name="無理").first.click()
+            fill_admin_token(page, "form[action$='/admin']")
             page.get_by_role("button", name="管理者として、この欠員の募集シミュレーションを開く").click()
             page.locator("#vacancy-1").scroll_into_view_if_needed()
             shoot(

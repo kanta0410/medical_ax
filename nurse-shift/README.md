@@ -12,10 +12,17 @@
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
+# リセットと「管理者として募集を開く」に必要。毎回違う値になる。git には残さない。
+# .env.example の replace-with-a-long-random-token はサーバーが拒否する。
+export NURSE_SHIFT_ADMIN_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+# 画面の欄に入れるときは、自分の端末で次を実行して同じ値を確認する。
+# printf '%s\n' "$NURSE_SHIFT_ADMIN_TOKEN"
 python -m uvicorn nurse_shift.main:create_app --factory --host 127.0.0.1 --port 8080
 ```
 
 ブラウザで http://127.0.0.1:8080/ を開きます。既定のデータベースは `data/demo.sqlite`（環境変数 `NURSE_SHIFT_DB` で上書き可）です。消すと、次の起動で CP-SAT が勤務表を作り直します。
+
+勤務表の作り直し（`POST /api/reset`）と、募集シミュレーションを開く操作（`POST /api/vacancies/{id}/admin`）は、サーバーが `NURSE_SHIFT_ADMIN_TOKEN` と一致するか確認します。画面のパスワード欄か、ヘッダー `X-Admin-Token` で渡します。トークンは HTML に埋めません。未設定、空白、`.env.example` の置き文字のときは 503 で、どちらも実行しません。このアプリは `.env` を自動では読みません。本物の値は git に書かないでください。
 
 ```bash
 python -m pytest
@@ -37,7 +44,7 @@ python -m pytest
 
 変更セル数、未充足数、希望違反数は、保存された勤務と欠員から数えています。求解状態が FEASIBLE のときは最適性未証明、UNKNOWN は解なしと別です。デモの休息は 11 時間で、法令適合の判定ではありません。
 
-Cloud Run 用の Dockerfile は同梱しています。イメージの作成とデプロイはしていません。
+Cloud Run 用の Dockerfile は同梱しています。イメージの作成とデプロイはしていません。コンテナはユーザー `app`（uid 10001）で動き、root では動きません。`NURSE_SHIFT_ADMIN_TOKEN` はイメージに入れず、Cloud Run の環境変数で渡してください。
 
 Dockerfile と同じ起動方法（`PORT` と `NURSE_SHIFT_DB` を環境変数で渡し、`exec` で uvicorn を PID 1 にする）を本物の HTTP サーバーで確かめるスクリプトがあります。外部送信・イメージ作成・課金はしません。
 

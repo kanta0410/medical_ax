@@ -18,6 +18,11 @@ import time
 import urllib.request
 from pathlib import Path
 
+SCRIPTS = Path(__file__).resolve().parent
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+from admin_gate import ensure_admin_token, fill_admin_token
+
 ROOT = Path(__file__).resolve().parents[1]
 DB = Path(os.environ.get("NURSE_SHIFT_DEMO_DB", "/tmp/nurse-shift-video-demo.sqlite"))
 PORT = int(os.environ.get("NURSE_SHIFT_DEMO_PORT", "8893"))
@@ -55,6 +60,7 @@ def wait_health() -> None:
 
 
 def launch() -> subprocess.Popen:
+    ensure_admin_token()
     env = os.environ.copy()
     env["NURSE_SHIFT_DB"] = str(DB)
     proc = subprocess.Popen(
@@ -143,6 +149,7 @@ def main() -> None:
             caption("5/8 サーバー再起動・再読込後も充足が残る（SQLite 永続）")
             log.append({"step": "reloaded", "vacancy": reloaded["id"], "status": reloaded["status"]})
 
+            fill_admin_token(page, "form[action='/api/reset']")
             page.get_by_role("button", name="架空の勤務表を計算し直す").click()
             page.wait_for_selector("text=この勤務を欠勤にする")
             page.get_by_role("button", name="この勤務を欠勤にする").first.click()
@@ -150,6 +157,7 @@ def main() -> None:
             while page.get_by_role("button", name="打診する（送信しません）").count():
                 page.get_by_role("button", name="打診する（送信しません）").first.click()
                 page.get_by_role("button", name="無理").first.click()
+            fill_admin_token(page, "form[action$='/admin']")
             page.get_by_role("button", name="管理者として、この欠員の募集シミュレーションを開く").click()
             focus("article.vacancy")
             caption("6/8 別の欠員で内部候補が全員「無理」→ 管理者確認で募集シミュレーション")
